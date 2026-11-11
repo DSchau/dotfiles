@@ -136,6 +136,7 @@ brew install redis
 brew install qemu
 brew install aircrack-ng
 brew install render
+brew install railway
 brew install modal
 brew install anomalyco/tap/opencode
 brew install pulumi/tap/pulumi
