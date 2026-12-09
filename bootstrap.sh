@@ -21,6 +21,7 @@ function doIt() {
 		--exclude "dotfiles" \
 		--exclude "claude-skills" \
 		--exclude "pi" \
+		--exclude ".secrets.example" \
 		-avh --no-perms . ~;
 
 	# Sync Claude Code skills separately (preserves runtime data)
