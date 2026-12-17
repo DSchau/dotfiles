@@ -1,5 +1,5 @@
---- a/index.ts	2026-10-25 21:25:32
-+++ b/index.ts	2026-10-25 21:25:32
+--- a/index.ts
++++ b/index.ts
 @@ -23,7 +23,9 @@
   *   - MEMORY.md + SCRATCHPAD.md + today's + yesterday's daily logs injected into every turn
   */
@@ -240,3 +240,38 @@
  				// Race the summary against a self-imposed timeout: pi core awaits
  				// shutdown handlers with no timeout, so a hanging provider would
  				// otherwise block quitting indefinitely. On expiry nothing is
+@@ -2114,10 +2245,11 @@
+ 			// If either write fails, we never report a successful unrecoverable deletion.
+ 			const recovery = writeRecoveryRecord(target, recoveryDate, result.removed);
+ 			fs.writeFileSync(filePath, result.content, "utf-8");
+-			// Deleted facts must leave the injected snapshot too, whichever file
+-			// they lived in — a forgotten-but-still-injected memory defeats the
+-			// point of forgetting.
+-			snapshotDirty = true;
++			// LOCAL PATCH (dschau, 2026-12-16): don't mark the snapshot dirty. Refreshing it
++			// rewrites the system prompt on the next prompt, which re-bills the whole cached
++			// context and makes Anthropic drop every earlier thinking block
++			// (prefix_binding_mismatch). The tool result below tells the model what was
++			// removed; the snapshot catches up at the next compaction or session start.
+ 			await ensureQmdAvailableForUpdate();
+ 			scheduleQmdUpdate();
+ 
+@@ -2132,7 +2264,8 @@
+ 						type: "text",
+ 						text:
+ 							`Removed ${result.removed.length} entr${result.removed.length === 1 ? "y" : "ies"} from ${filePath}. ` +
+-							`Recovery ID: ${recovery.id}. To undo this deletion, call memory_restore with that ID.\n\n` +
++							`Recovery ID: ${recovery.id}. To undo this deletion, call memory_restore with that ID.\n` +
++							"The memory snapshot in the system prompt still shows the removed text until the next compaction or session; treat it as removed.\n\n" +
+ 							"Removed content preview:\n\n" +
+ 							removedPreview.preview,
+ 					},
+@@ -2185,7 +2318,7 @@
+ 			if (missingEntries.length > 0) {
+ 				const separator = existing.trim() ? "\n\n" : "";
+ 				fs.writeFileSync(targetPath, `${existing}${separator}${missingEntries.join("\n\n")}\n`, "utf-8");
+-				snapshotDirty = true;
++				// LOCAL PATCH: no snapshot refresh (see memory_forget); the tool result shows what came back.
+ 				await ensureQmdAvailableForUpdate();
+ 				scheduleQmdUpdate();
+ 			}
