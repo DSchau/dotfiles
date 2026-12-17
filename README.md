@@ -37,13 +37,14 @@ To update, from this repo: `source bootstrap.sh` (use `set -- -f; source bootstr
   - The summary is written by a detached background process, so Ctrl+D and `/quit` exit immediately. Set `PI_MEMORY_EXIT_SUMMARY_BACKGROUND=0` to go back to waiting. Worker errors go to `$TMPDIR/pi-memory-exit-summary.log`
 
   `pi update` reinstalls packages without the patch, so run `~/dotfiles/pi/patch-packages.sh` afterwards. pi-memory is pinned to 0.4.2 in `pi/settings.json` so the patch keeps applying. To upgrade, bump the pin, rebase the patch, and rename the patch file to match the new version
+- `pi/extensions/stale-session-compact.ts` → `~/.pi/agent/extensions/`: if you send a prompt after 60+ minutes idle and the context is over 30k tokens, it first compacts the session with Haiku (pi-memory already has the durable facts), then sends your prompt. You pay a cheap summary instead of re-billing the whole context on Opus. Tune with `PI_STALE_COMPACT_IDLE_MIN`, `PI_STALE_COMPACT_MIN_TOKENS`, `PI_STALE_COMPACT_MODEL`; disable with `PI_STALE_COMPACT=0`
 - `showCacheMissNotices` in `pi/settings.json` shows prompt-cache misses, which are where tokens get wasted
 
 #### Default model
 
 The default is `claude-code/default` (same as `pi --model claude-code/default`), from the [`pi-claude-code`](https://github.com/earendil-works/pi-claude-code) package. It sends requests through the Claude Code CLI (`claude -p`, installed by `brew.sh`), so they use your Claude Pro/Max subscription instead of API credits. Log in once with `claude auth login`, then check it with `/claude-code-status` in pi.
 
-`default` is whatever Claude Code currently recommends. It's **Opus 5.5 with 1M context** (`claude-opus-5-5[1m]`, Claude Code 2.1.311, November 2026). Thinking defaults to `high`. Run `pi --list-models | grep claude-code` to see what it resolves to now. To pin a specific model, use its ID instead, e.g. `pi --model claude-code/claude-opus-5-5`.
+`default` is whatever Claude Code currently recommends. It's **Opus 5.5 with 1M context** (`claude-opus-5-5[1m]`, Claude Code 2.1.311, November 2026). Thinking defaults to `medium`. Run `pi --list-models | grep claude-code` to see what it resolves to now. To pin a specific model, use its ID instead, e.g. `pi --model claude-code/claude-opus-5-5`.
 
 #### OpenRouter
 

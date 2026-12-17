@@ -71,6 +71,9 @@ function doIt() {
 	cp pi/AGENTS.md ~/.pi/agent/AGENTS.md;
 	mkdir -p ~/.pi/agent/prompts;
 	rsync -avh --no-perms pi/prompts/ ~/.pi/agent/prompts/;
+	# Global extensions (e.g. stale-session-compact)
+	mkdir -p ~/.pi/agent/extensions;
+	rsync -avh --no-perms pi/extensions/ ~/.pi/agent/extensions/;
 
 	# qmd powers pi-memory's memory_search; node-llama-cpp's install script is needed for semantic search.
 	# pi-memory creates the qmd collection itself on the next session start.
