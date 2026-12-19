@@ -8,6 +8,7 @@
     "openrouter/meta/muse-spark-*",
     "openrouter/moonshotai/*",
     "openrouter/openai/*",
+    "openrouter/google/*",
     "openrouter/z-ai/*",
     "llama.cpp/*"
   ],

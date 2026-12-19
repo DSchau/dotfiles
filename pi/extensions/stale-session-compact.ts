@@ -5,15 +5,17 @@
  * context at full price on the expensive model (e.g. 180k tokens on Opus). Instead,
  * when a prompt arrives after a long idle gap, this:
  *   1. holds the prompt,
- *   2. compacts the session with a cheap model (pi-memory already keeps durable facts,
- *      so the summary only needs the working state),
+ *   2. compacts the session with a cheap/fast model from the same provider as the active
+ *      model (pi-memory already keeps durable facts, so the summary only needs the working
+ *      state): local llama.cpp -> Glimmer (free), Anthropic -> Haiku, OpenAI -> GPT mini,
+ *      Google -> Gemini Flash-Lite, anything else -> the active model itself,
  *   3. re-sends the prompt against the small compacted context.
  * The whole context is summarized (retain-none), not just the part beyond keepRecentTokens.
  *
  * Env:
  *   PI_STALE_COMPACT_IDLE_MIN    idle minutes before compacting (default 60)
  *   PI_STALE_COMPACT_MIN_TOKENS  only compact contexts at least this big (default 30000)
- *   PI_STALE_COMPACT_MODEL       summarizer, provider/model (default llama.cpp/muse-glimmer-1.5, local)
+ *   PI_STALE_COMPACT_MODEL       override the summarizer, provider/model (default: pack above)
  *   PI_STALE_COMPACT=0           disable
  */
 
@@ -23,12 +25,30 @@ import { convertToLlm, serializeConversation } from "@earendil-works/pi-coding-a
 
 const IDLE_MS = Number(process.env.PI_STALE_COMPACT_IDLE_MIN ?? 60) * 60_000;
 const MIN_TOKENS = Number(process.env.PI_STALE_COMPACT_MIN_TOKENS ?? 30_000);
-const MODEL = process.env.PI_STALE_COMPACT_MODEL ?? "llama.cpp/muse-glimmer-1.5";
+const LOCAL_SUMMARIZER = "llama.cpp/muse-glimmer-1.5";
+
+// Pack: summarize with a cheap/fast model from the same provider as the active model,
+// so local sessions stay free and frontier sessions stay on their provider's cheap tier.
+// Coding defaults per pack: llama.cpp/muse-glimmer-1.5, openrouter/anthropic/claude-opus-5.5,
+// openrouter/openai/gpt-5.5, openrouter/google/gemini-4-neon. /model switches pack and
+// summarizer together; PI_STALE_COMPACT_MODEL overrides the summarizer.
+function summarizerFor(ctx: { model?: { provider: string; id: string } }): string {
+	if (process.env.PI_STALE_COMPACT_MODEL) return process.env.PI_STALE_COMPACT_MODEL;
+	const { provider, id } = ctx.model ?? {};
+	if (provider === "llama.cpp") return LOCAL_SUMMARIZER;
+	if (provider === "openrouter" && id?.startsWith("anthropic/")) return "openrouter/anthropic/claude-haiku-5.5";
+	if (provider === "openrouter" && id?.startsWith("openai/")) return "openrouter/openai/gpt-5.4-mini";
+	if (provider === "openrouter" && id?.startsWith("google/")) return "openrouter/google/gemini-3.5-flash-lite";
+	if (provider === "claude-code") return "claude-code/haiku";
+	if (provider && id) return `${provider}/${id}`;
+	return LOCAL_SUMMARIZER;
+}
 
 export default function (pi: ExtensionAPI) {
 	if (process.env.PI_STALE_COMPACT === "0") return;
 
 	let staleCompaction = false;
+	let staleSummarizer = "";
 
 	pi.on("input", async (event, ctx) => {
 		// Our own re-send, or a steer/follow-up into a running (warm) session.
@@ -46,8 +66,9 @@ export default function (pi: ExtensionAPI) {
 			: event.text;
 		const resend = () => pi.sendUserMessage(content);
 
+		staleSummarizer = summarizerFor(ctx);
 		ctx.ui.notify(
-			`Idle ${Math.round(idleMs / 60_000)}m, cache is cold: compacting ${Math.round(tokens / 1000)}k tokens with ${MODEL} before sending`,
+			`Idle ${Math.round(idleMs / 60_000)}m, cache is cold: compacting ${Math.round(tokens / 1000)}k tokens with ${staleSummarizer} before sending`,
 			"info",
 		);
 		staleCompaction = true;
@@ -70,10 +91,11 @@ export default function (pi: ExtensionAPI) {
 	pi.on("session_before_compact", async (event, ctx) => {
 		if (!staleCompaction) return;
 
-		const slash = MODEL.indexOf("/");
-		const model = ctx.modelRegistry.find(MODEL.slice(0, slash), MODEL.slice(slash + 1));
+		const summarizer = staleSummarizer || summarizerFor(ctx);
+		const slash = summarizer.indexOf("/");
+		const model = ctx.modelRegistry.find(summarizer.slice(0, slash), summarizer.slice(slash + 1));
 		if (!model) {
-			ctx.ui.notify(`Summarizer ${MODEL} not found, using default compaction`, "warning");
+			ctx.ui.notify(`Summarizer ${summarizer} not found, using default compaction`, "warning");
 			return;
 		}
 
@@ -118,7 +140,7 @@ ${conversation}
 			return { compaction: { summary, tokensBefore, usage: response.usage } as any };
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
-			ctx.ui.notify(`Cheap summary failed (${message}), using default compaction`, "warning");
+			ctx.ui.notify(`Summary with ${summarizer} failed (${message}), using default compaction`, "warning");
 			return;
 		}
 	});
