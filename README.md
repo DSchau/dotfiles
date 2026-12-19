@@ -61,7 +61,7 @@ The Keychain comes first because the 1Password CLI has to be approved separately
 
 ### Camera ingest (`scripts/`)
 
-Copies photos and videos from the camera's SD card (`/Volumes/Videos`) to the NAS through the HTPC, then starts the HTPC's `photo-backup` (R2 + Google Photos). The full flow is in [htpc-knowledge CAMERA.md](https://github.com/DSchau/htpc-knowledge/blob/main/CAMERA.md).
+Copies photos and videos from the camera's SD card (`/Volumes/Videos`) to the NAS through the HTPC, then starts the HTPC's `photo-backup` (R2 + Google Photos). The full flow is in [htpc-knowledge PHOTOS.md](https://github.com/DSchau/htpc-knowledge/blob/main/PHOTOS.md).
 
 - `media` (`scripts/media.sh`): runs `videos.sh` and `pictures.sh`, then starts `photo-backup` on the HTPC only if both succeeded. Logs to `~/logs/media.log`. It refuses to run off the home network (`ALLOW_REMOTE=1` overrides)
 - `media status`: the last `photo-backup` run. Card files are deleted once they're on the NAS (`REMOVE_FROM_CARD=0` keeps them; then reformat once all four jobs end with `exit 0`)

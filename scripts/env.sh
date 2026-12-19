@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shared settings for the camera ingest scripts (media.sh, videos.sh, pictures.sh).
-# How it all fits together: https://github.com/DSchau/htpc-knowledge/blob/main/CAMERA.md
+# How it all fits together: https://github.com/DSchau/htpc-knowledge/blob/main/PHOTOS.md
 
 # The SD card. In a reader it mounts as /Volumes/Videos; over USB the camera's volume may have another name, so
 # without that, use the one mounted volume that looks like a camera card (DCIM/ or PRIVATE/M4ROOT/).

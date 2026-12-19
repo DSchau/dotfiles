@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Camera ingest: SD card + ~/Movies/Home → NAS, then start photo-backup on the Mac Studio (R2 + Google Photos).
-# How it fits together: https://github.com/DSchau/htpc-knowledge/blob/main/CAMERA.md
+# How it fits together: https://github.com/DSchau/htpc-knowledge/blob/main/PHOTOS.md
 #
 #   media.sh            copy everything to the NAS, then start photo-backup
 #   media.sh --dry-run  list what would be copied, converted and deleted (~/logs/media-dry-run.log); change nothing
