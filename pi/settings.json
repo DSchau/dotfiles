@@ -1,14 +1,15 @@
 {
-  "defaultProvider": "claude-code",
-  "defaultModel": "default",
-  "defaultThinkingLevel": "high",
+  "defaultProvider": "llama.cpp",
+  "defaultModel": "muse-glimmer-1.5",
+  "defaultThinkingLevel": "medium",
   "enabledModels": [
     "claude-code/*",
     "openrouter/anthropic/*",
     "openrouter/meta/muse-spark-*",
     "openrouter/moonshotai/*",
     "openrouter/openai/*",
-    "openrouter/z-ai/*"
+    "openrouter/z-ai/*",
+    "llama.cpp/*"
   ],
   "packages": [
     "npm:pi-open-tui",
