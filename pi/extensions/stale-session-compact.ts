@@ -38,6 +38,7 @@ function summarizerFor(ctx: { model?: { provider: string; id: string } }): strin
 	if (provider === "llama.cpp") return LOCAL_SUMMARIZER;
 	if (provider === "openrouter" && id?.startsWith("anthropic/")) return "openrouter/anthropic/claude-haiku-5.5";
 	if (provider === "openrouter" && id?.startsWith("openai/")) return "openrouter/openai/gpt-5.4-mini";
+	if (provider === "openai") return "openai/gpt-5.4-mini"; // direct provider: id has no openai/ prefix
 	if (provider === "openrouter" && id?.startsWith("google/")) return "openrouter/google/gemini-3.5-flash-lite";
 	if (provider === "claude-code") return "claude-code/haiku";
 	if (provider && id) return `${provider}/${id}`;
