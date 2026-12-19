@@ -13,7 +13,7 @@
  * Env:
  *   PI_STALE_COMPACT_IDLE_MIN    idle minutes before compacting (default 60)
  *   PI_STALE_COMPACT_MIN_TOKENS  only compact contexts at least this big (default 30000)
- *   PI_STALE_COMPACT_MODEL       summarizer, provider/model (default openrouter/anthropic/claude-haiku-5.5)
+ *   PI_STALE_COMPACT_MODEL       summarizer, provider/model (default llama.cpp/muse-glimmer-1.5, local)
  *   PI_STALE_COMPACT=0           disable
  */
 
@@ -23,7 +23,7 @@ import { convertToLlm, serializeConversation } from "@earendil-works/pi-coding-a
 
 const IDLE_MS = Number(process.env.PI_STALE_COMPACT_IDLE_MIN ?? 60) * 60_000;
 const MIN_TOKENS = Number(process.env.PI_STALE_COMPACT_MIN_TOKENS ?? 30_000);
-const MODEL = process.env.PI_STALE_COMPACT_MODEL ?? "openrouter/anthropic/claude-haiku-5.5";
+const MODEL = process.env.PI_STALE_COMPACT_MODEL ?? "llama.cpp/muse-glimmer-1.5";
 
 export default function (pi: ExtensionAPI) {
 	if (process.env.PI_STALE_COMPACT === "0") return;
