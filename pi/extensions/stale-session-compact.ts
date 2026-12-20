@@ -8,7 +8,10 @@
  *   2. compacts the session with a cheap/fast model from the same provider as the active
  *      model (pi-memory already keeps durable facts, so the summary only needs the working
  *      state): local llama.cpp -> Glimmer (free), Anthropic -> Haiku, OpenAI -> GPT mini,
- *      Google -> Gemini Flash-Lite, anything else -> the active model itself,
+ *      Google -> Gemini Flash-Lite, anything else -> local Glimmer. Built-in pi compaction
+ *      has no model setting and uses the active model, so this handler intercepts ALL
+ *      compactions (manual/threshold/overflow too), not just stale ones; non-stale ones
+ *      keep the recent messages pi would have kept (preparation.firstKeptEntryId).
  *   3. re-sends the prompt against the small compacted context.
  * The whole context is summarized (retain-none), not just the part beyond keepRecentTokens.
  *
@@ -41,7 +44,7 @@ function summarizerFor(ctx: { model?: { provider: string; id: string } }): strin
 	if (provider === "openai") return "openai/gpt-5.4-mini"; // direct provider: id has no openai/ prefix
 	if (provider === "openrouter" && id?.startsWith("google/")) return "openrouter/google/gemini-3.5-flash-lite";
 	if (provider === "claude-code") return "claude-code/haiku";
-	if (provider && id) return `${provider}/${id}`;
+	// Never re-bill compaction on the active (frontier) model: fall back to local Glimmer.
 	return LOCAL_SUMMARIZER;
 }
 
@@ -90,8 +93,6 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.on("session_before_compact", async (event, ctx) => {
-		if (!staleCompaction) return;
-
 		const summarizer = staleSummarizer || summarizerFor(ctx);
 		const slash = summarizer.indexOf("/");
 		const model = ctx.modelRegistry.find(summarizer.slice(0, slash), summarizer.slice(slash + 1));
@@ -100,12 +101,21 @@ export default function (pi: ExtensionAPI) {
 			return;
 		}
 
-		// Retain-none: summarize the whole current context (including any earlier summary and the
-		// recent turns pi would normally keep verbatim) so the resumed context is just the summary.
 		const { preparation, customInstructions, signal } = event;
 		const { tokensBefore } = preparation;
-		const messages = ctx.sessionManager.buildSessionProjection().messages.filter((m) => m.role !== "system");
+		// Stale resumption: summarize the whole projection and retain nothing verbatim.
+		// Other compactions: summarize only what pi would summarize, and keep its
+		// firstKeptEntryId so recent turns stay verbatim.
+		const isStale = staleCompaction;
+		staleCompaction = false;
+		const messages = isStale
+			? ctx.sessionManager.buildSessionProjection().messages.filter((m) => m.role !== "system")
+			: [...preparation.messagesToSummarize, ...preparation.turnPrefixMessages];
+		const previousContext = !isStale && preparation.previousSummary
+			? `\n\nPrevious summary for context:\n${preparation.previousSummary}`
+			: "";
 		const conversation = serializeConversation(convertToLlm(messages));
+		ctx.ui.notify(`Compacting ${tokensBefore.toLocaleString()} tokens with ${summarizer}`, "info");
 
 		try {
 			const response = await ctx.modelRegistry.complete(
@@ -117,7 +127,7 @@ export default function (pi: ExtensionAPI) {
 							content: [
 								{
 									type: "text",
-									text: `Summarize this coding-agent conversation so work can continue from the summary alone. ${customInstructions ?? ""}
+									text: `Summarize this coding-agent conversation so work can continue from the summary alone.${previousContext} ${customInstructions ?? ""}
 
 Cover: goal, what was done (files changed, commands that worked), current state, open questions / next steps. Keep the user's latest request and any unresolved question verbatim. Be concise; structured markdown.
 
@@ -137,8 +147,11 @@ ${conversation}
 				.map((c) => c.text)
 				.join("\n");
 			if (!summary.trim()) return;
-			// firstKeptEntryId omitted => pi stores a retain-none compaction (nothing kept verbatim).
-			return { compaction: { summary, tokensBefore, usage: response.usage } as any };
+			// Stale: firstKeptEntryId omitted => retain-none compaction (nothing kept verbatim).
+			// Other compactions: keep preparation.firstKeptEntryId (recent turns verbatim).
+			return isStale
+				? { compaction: { summary, tokensBefore, usage: response.usage } as any }
+				: { compaction: { summary, firstKeptEntryId: preparation.firstKeptEntryId, tokensBefore, usage: response.usage } as any };
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			ctx.ui.notify(`Summary with ${summarizer} failed (${message}), using default compaction`, "warning");
