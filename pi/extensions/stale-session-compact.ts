@@ -5,13 +5,11 @@
  * context at full price on the expensive model (e.g. 180k tokens on Opus). Instead,
  * when a prompt arrives after a long idle gap, this:
  *   1. holds the prompt,
- *   2. compacts the session with a cheap/fast model from the same provider as the active
- *      model (pi-memory already keeps durable facts, so the summary only needs the working
- *      state): local llama.cpp -> Glimmer (free), Anthropic -> Haiku, OpenAI -> GPT mini,
- *      Google -> Gemini Flash-Lite, anything else -> local Glimmer. Built-in pi compaction
- *      has no model setting and uses the active model, so this handler intercepts ALL
- *      compactions (manual/threshold/overflow too), not just stale ones; non-stale ones
- *      keep the recent messages pi would have kept (preparation.firstKeptEntryId).
+ *   2. compacts the session with GPT-5.4 Mini via OpenRouter (pi-memory already keeps durable
+ *      facts, so the summary only needs the working state). Built-in pi compaction has no
+ *      model setting and uses the active model, so this handler intercepts ALL compactions
+ *      (manual/threshold/overflow too), not just stale ones; non-stale ones keep the recent
+ *      messages pi would have kept (preparation.firstKeptEntryId).
  *   3. re-sends the prompt against the small compacted context.
  * The whole context is summarized (retain-none), not just the part beyond keepRecentTokens.
  *
@@ -28,24 +26,13 @@ import { convertToLlm, serializeConversation } from "@earendil-works/pi-coding-a
 
 const IDLE_MS = Number(process.env.PI_STALE_COMPACT_IDLE_MIN ?? 60) * 60_000;
 const MIN_TOKENS = Number(process.env.PI_STALE_COMPACT_MIN_TOKENS ?? 30_000);
-const LOCAL_SUMMARIZER = "llama.cpp/muse-glimmer-1.5";
 
-// Pack: summarize with a cheap/fast model from the same provider as the active model,
-// so local sessions stay free and frontier sessions stay on their provider's cheap tier.
-// Coding defaults per pack: llama.cpp/muse-glimmer-1.5, openrouter/anthropic/claude-opus-5.5,
-// openrouter/openai/gpt-5.5, openrouter/google/gemini-4-neon. /model switches pack and
-// summarizer together; PI_STALE_COMPACT_MODEL overrides the summarizer.
-function summarizerFor(ctx: { model?: { provider: string; id: string } }): string {
-	if (process.env.PI_STALE_COMPACT_MODEL) return process.env.PI_STALE_COMPACT_MODEL;
-	const { provider, id } = ctx.model ?? {};
-	if (provider === "llama.cpp") return LOCAL_SUMMARIZER;
-	if (provider === "openrouter" && id?.startsWith("anthropic/")) return "openrouter/anthropic/claude-haiku-5.5";
-	if (provider === "openrouter" && id?.startsWith("openai/")) return "openrouter/openai/gpt-5.4-mini";
-	if (provider === "openai") return "openai/gpt-5.4-mini"; // direct provider: id has no openai/ prefix
-	if (provider === "openrouter" && id?.startsWith("google/")) return "openrouter/google/gemini-3.5-flash-lite";
-	if (provider === "claude-code") return "claude-code/haiku";
-	// Never re-bill compaction on the active (frontier) model: fall back to local Glimmer.
-	return LOCAL_SUMMARIZER;
+// One summarizer for every session: GPT-5.4 Mini via OpenRouter. Uniform and fast
+// (seconds, vs ~7 min for Glimmer to re-read a 100K-token context at ~235 tok/s, and
+// vs re-billing the active frontier model). No Claude anywhere in the compaction path.
+// PI_STALE_COMPACT_MODEL overrides it.
+function summarizerFor(_ctx: { model?: { provider: string; id: string } }): string {
+	return process.env.PI_STALE_COMPACT_MODEL ?? "openrouter/openai/gpt-5.4-mini";
 }
 
 export default function (pi: ExtensionAPI) {

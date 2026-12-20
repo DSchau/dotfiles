@@ -21,5 +21,15 @@
   "showCacheMissNotices": true,
   "defaultTools": [
     "+codemode"
-  ]
+  ],
+  "compaction": {
+    "reserveTokens": 16384,
+    "keepRecentTokens": 12000,
+    "modelOverrides": {
+      "llama.cpp/muse-glimmer-1.5": {
+        "reserveTokens": 131072,
+        "keepRecentTokens": 12000
+      }
+    }
+  }
 }
