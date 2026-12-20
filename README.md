@@ -44,6 +44,10 @@ To update, from this repo: `source bootstrap.sh` (use `set -- -f; source bootstr
 
 The default is `claude-code/default` (same as `pi --model claude-code/default`), from the [`pi-claude-code`](https://github.com/earendil-works/pi-claude-code) package. It sends requests through the Claude Code CLI (`claude -p`, installed by `brew.sh`), so they use your Claude Pro/Max subscription instead of API credits. Log in once with `claude auth login`, then check it with `/claude-code-status` in pi.
 
+#### Exa (web search)
+
+`bootstrap.sh` merges `pi/mcp.json` into `~/.pi/agent/mcp.json` (preserving other servers like figma/notion). The Exa entry sends an `Authorization: Bearer` header resolved at runtime by pi's `!command` header support: macOS Keychain service `exa-api-key` first, falling back to `op read op://Personal/Exa/credential`. The key is never committed. Without a key the server still connects, but only with `web_search_exa`/`web_fetch_exa`; a key also unlocks `agent_run`. To add it on a Mac: create a key at [exa.ai](https://exa.ai), save it in the 1Password Personal vault as `Exa`, then `security add-generic-password -a "$USER" -s exa-api-key -U -w` and paste it, then `source bootstrap.sh` and `pi mcp list`.
+
 `default` is whatever Claude Code currently recommends. It's **Opus 5.5 with 1M context** (`claude-opus-5-5[1m]`, Claude Code 2.1.311, November 2026). Thinking defaults to `medium`. Run `pi --list-models | grep claude-code` to see what it resolves to now. To pin a specific model, use its ID instead, e.g. `pi --model claude-code/claude-opus-5-5`.
 
 #### OpenRouter

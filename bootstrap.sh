@@ -62,6 +62,13 @@ function doIt() {
 		cp pi/auth.json ~/.pi/agent/auth.json;
 	fi;
 	chmod 600 ~/.pi/agent/auth.json;
+	# Merge pi MCP servers (e.g. exa; the key is looked up from the Keychain/1Password at runtime, never committed)
+	if [[ -f ~/.pi/agent/mcp.json ]] && command -v jq >/dev/null; then
+		jq -s '.[0] * .[1]' ~/.pi/agent/mcp.json pi/mcp.json > ~/.pi/agent/mcp.json.tmp \
+			&& mv ~/.pi/agent/mcp.json.tmp ~/.pi/agent/mcp.json;
+	else
+		cp pi/mcp.json ~/.pi/agent/mcp.json;
+	fi;
 	# Install packages declared in settings (e.g. pi-open-tui, pi-memory)
 	command -v pi >/dev/null && pi update --extensions;
 	# Re-apply local patches to those packages (pi update reinstalls them unpatched)

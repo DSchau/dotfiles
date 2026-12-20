@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "exa": {
+      "url": "https://mcp.exa.ai/mcp",
+      "description": "Exa web search: search the web, fetch page contents, and run multi-step research",
+      "headers": {
+        "Authorization": "!printf 'Bearer %s' \"$(security find-generic-password -s exa-api-key -w 2>/dev/null || op read op://Personal/Exa/credential)\""
+      }
+    }
+  }
+}
